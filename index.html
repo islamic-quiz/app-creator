@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HTML Mobile IDE</title>
+    
+    <!-- CodeMirror CSS (For Syntax Highlighting) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/theme/dracula.min.css">
+    
+    <!-- FontAwesome (For Icons) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        :root {
+            --bg-color: #1e1e1e;
+            --header-bg: #2d2d2d;
+            --accent-color: #007bff;
+            --accent-hover: #0056b3;
+            --text-color: #ffffff;
+            --text-secondary: #b0b0b0;
+            --modal-bg: #333333;
+            --card-bg: #2a2a2a;
+            --card-hover: #3a3a3a;
+            --border-color: #404040;
+            --success-color: #4cd964;
+            --danger-color: #ff3b30;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- VIEWS --- */
+        .view {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+        }
+
+        .view.active {
+            display: flex;
+        }
+
+        /* --- DASHBOARD --- */
+        header {
+            background-color: var(--header-bg);
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            z-index: 10;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        h1 { 
+            font-size: 1.4rem; 
+            font-weight: 600;
+            background: linear-gradient(90deg, var(--accent-color), #6c8eff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .project-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background-color: var(--bg-color);
+        }
+
+        .project-card {
+            background-color: var(--card-bg);
+            padding: 18px 20px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .project-card:hover {
+            background-color: var(--card-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+        }
+
+        .project-card:active { 
+            transform: translateY(0);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .project-info {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        .project-name {
+            font-weight: 600;
+            font-size: 1.1rem;
+            margin-bottom: 5px;
+        }
+
+        .project-date {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .project-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .action-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 1rem;
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 5px;
+            transition: all 0.2s;
+        }
+
+        .action-btn:hover {
+            color: var(--text-color);
+            background-color: rgba(255,255,255,0.1);
+        }
+
+        .fab {
+            position: fixed;
+            bottom: 25px;
+            right: 25px;
+            background: linear-gradient(135deg, var(--accent-color), #6c8eff);
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 6px 15px rgba(0,123,255,0.4);
+            font-size: 24px;
+            cursor: pointer;
+            z-index: 20;
+            transition: all 0.3s ease;
+        }
+
+        .fab:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 20px rgba(0,123,255,0.5);
+        }
+
+        .fab:active {
+            transform: scale(0.95);
+        }
+
+        /* --- EDITOR --- */
+        .editor-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .CodeMirror {
+            height: 100% !important;
+            font-size: 15px;
+        }
+
+        .toolbar-btn {
+            background: none;
+            border: none;
+            color: var(--text-color);
+            font-size: 1.2rem;
+            margin-left: 15px;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+
+        .toolbar-btn:hover {
+            background-color: rgba(255,255,255,0.1);
+        }
+
+        .toolbar-btn:active {
+            background-color: rgba(255,255,255,0.2);
+        }
+
+        .run-btn {
+            background-color: var(--success-color);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 8px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .run-btn:hover {
+            background-color: #3ac754;
+        }
+
+        /* --- PREVIEW --- */
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            background-color: white;
+        }
+
+        .preview-header {
+            background-color: var(--header-bg);
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .preview-header h3 {
+            font-weight: 600;
+        }
+
+        /* --- MODALS --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal {
+            background: var(--modal-bg);
+            padding: 25px;
+            border-radius: 16px;
+            width: 85%;
+            max-width: 400px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+            border: 1px solid var(--border-color);
+            animation: modalAppear 0.3s ease-out;
+        }
+
+        @keyframes modalAppear {
+            from {
+                opacity: 0;
+                transform: translateY(-20px) scale(0.95);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .modal h3 { 
+            margin-bottom: 15px; 
+            font-size: 1.3rem;
+            font-weight: 600;
+        }
+
+        .modal input {
+            width: 100%;
+            padding: 12px 15px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: #444;
+            color: white;
+            font-size: 16px;
+            transition: all 0.2s;
+        }
+
+        .modal input:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 2px rgba(0,123,255,0.2);
+        }
+
+        .modal-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .btn-cancel { 
+            background: #555; 
+            color: white; 
+        }
+
+        .btn-cancel:hover {
+            background: #666;
+        }
+
+        .btn-confirm { 
+            background: var(--accent-color); 
+            color: white; 
+        }
+
+        .btn-confirm:hover {
+            background: var(--accent-hover);
+        }
+
+        /* Empty state styling */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-secondary);
+        }
+
+        .empty-state i {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            opacity: 0.5;
+        }
+
+        .empty-state h3 {
+            font-size: 1.3rem;
+            margin-bottom: 10px;
+        }
+
+        .empty-state p {
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+
+        /* Status bar */
+        .status-bar {
+            background-color: var(--header-bg);
+            padding: 8px 15px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            border-top: 1px solid var(--border-color);
+        }
+
+        /* Toast notifications */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background-color: var(--card-bg);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            z-index: 1000;
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 480px) {
+            .project-card {
+                padding: 15px;
+            }
+            
+            .modal {
+                width: 90%;
+                padding: 20px;
+            }
+            
+            .toolbar-btn {
+                margin-left: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. DASHBOARD VIEW -->
+    <div id="dashboard-view" class="view active">
+        <header>
+            <h1>My Projects</h1>
+        </header>
+        <div class="project-list" id="project-list">
+            <!-- Projects injected here -->
+            <div class="empty-state">
+                <i class="fas fa-folder-open"></i>
+                <h3>No projects yet</h3>
+                <p>Create your first HTML project to get started</p>
+            </div>
+        </div>
+        <div class="fab" onclick="openAddModal()">
+            <i class="fas fa-plus"></i>
+        </div>
+    </div>
+
+    <!-- 2. EDITOR VIEW -->
+    <div id="editor-view" class="view">
+        <header>
+            <div style="display:flex; align-items:center;">
+                <button class="toolbar-btn" style="margin-left:0; margin-right:15px;" onclick="goToDashboard()">
+                    <i class="fas fa-arrow-left"></i>
+                </button>
+                <h1 id="editor-title">Project Name</h1>
+            </div>
+            <div style="display:flex; align-items:center;">
+                <button class="toolbar-btn" onclick="openDownloadModal()" title="Download">
+                    <i class="fas fa-download"></i>
+                </button>
+                <button class="toolbar-btn run-btn" onclick="runCode()" title="Run">
+                    <i class="fas fa-play"></i>
+                    <span>Run</span>
+                </button>
+            </div>
+        </header>
+        <div class="editor-container">
+            <textarea id="code-editor"></textarea>
+        </div>
+        <div class="status-bar">
+            <span id="status-line">Ready</span>
+            <span id="status-modified"></span>
+        </div>
+    </div>
+
+    <!-- 3. PREVIEW VIEW -->
+    <div id="preview-view" class="view">
+        <div class="preview-header">
+            <h3>Preview</h3>
+            <button class="btn btn-cancel" onclick="closePreview()">Close</button>
+        </div>
+        <iframe id="preview-frame"></iframe>
+    </div>
+
+    <!-- MODAL: ADD PROJECT -->
+    <div id="add-modal" class="modal-overlay">
+        <div class="modal">
+            <h3>New Project</h3>
+            <input type="text" id="new-project-name" placeholder="Enter project name">
+            <div class="modal-buttons">
+                <button class="btn btn-cancel" onclick="closeAddModal()">Cancel</button>
+                <button class="btn btn-confirm" onclick="createProject()">Create</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: DOWNLOAD -->
+    <div id="download-modal" class="modal-overlay">
+        <div class="modal">
+            <h3>Download File</h3>
+            <input type="text" id="download-filename" value="index.html">
+            <div class="modal-buttons">
+                <button class="btn btn-cancel" onclick="closeDownloadModal()">Cancel</button>
+                <button class="btn btn-confirm" onclick="downloadProject()">Continue</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="toast"></div>
+
+    <!-- SCRIPTS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/xml/xml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/javascript/javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/css/css.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/htmlmixed/htmlmixed.min.js"></script>
+
+    <script>
+        // --- DATA & STATE ---
+        let projects = JSON.parse(localStorage.getItem('htmlProjects')) || [];
+        let currentProjectId = null;
+        let editorInstance = null;
+        let isModified = false;
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            renderProjects();
+            
+            // Initialize CodeMirror
+            editorInstance = CodeMirror.fromTextArea(document.getElementById("code-editor"), {
+                mode: "htmlmixed",
+                theme: "dracula",
+                lineNumbers: true,
+                lineWrapping: true,
+                autofocus: true,
+                indentUnit: 2,
+                smartIndent: true,
+                matchBrackets: true,
+                autoCloseBrackets: true
+            });
+
+            // Save on change
+            editorInstance.on('change', () => {
+                if(currentProjectId !== null) {
+                    const project = projects.find(p => p.id === currentProjectId);
+                    if(project) {
+                        project.code = editorInstance.getValue();
+                        isModified = true;
+                        updateStatusBar();
+                        saveData();
+                    }
+                }
+            });
+
+            // Update cursor position
+            editorInstance.on('cursorActivity', () => {
+                updateStatusBar();
+            });
+        });
+
+        // --- NAVIGATION ---
+        function switchView(viewId) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.getElementById(viewId).classList.add('active');
+        }
+
+        function goToDashboard() {
+            currentProjectId = null;
+            renderProjects();
+            switchView('dashboard-view');
+        }
+
+        // --- PROJECT LOGIC ---
+        function saveData() {
+            localStorage.setItem('htmlProjects', JSON.stringify(projects));
+        }
+
+        function renderProjects() {
+            const list = document.getElementById('project-list');
+            list.innerHTML = '';
+
+            if (projects.length === 0) {
+                list.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-folder-open"></i>
+                        <h3>No projects yet</h3>
+                        <p>Create your first HTML project to get started</p>
+                    </div>
+                `;
+                return;
+            }
+
+            projects.forEach(p => {
+                const card = document.createElement('div');
+                card.className = 'project-card';
+                card.innerHTML = `
+                    <div class="project-info">
+                        <div class="project-name">${p.name}</div>
+                        <div class="project-date">Created: ${new Date(p.created).toLocaleDateString()}</div>
+                    </div>
+                    <div class="project-actions">
+                        <button class="action-btn" onclick="event.stopPropagation(); deleteProject(${p.id})" title="Delete">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                `;
+                card.onclick = () => openProject(p.id);
+                list.appendChild(card);
+            });
+        }
+
+        function openProject(id) {
+            const project = projects.find(p => p.id === id);
+            if (!project) return;
+            
+            currentProjectId = id;
+            document.getElementById('editor-title').innerText = project.name;
+            editorInstance.setValue(project.code);
+            isModified = false;
+            updateStatusBar();
+            
+            // Refresh needed because editor was hidden
+            setTimeout(() => editorInstance.refresh(), 100);
+            switchView('editor-view');
+        }
+
+        function deleteProject(id) {
+            if (!confirm("Are you sure you want to delete this project?")) return;
+            
+            projects = projects.filter(p => p.id !== id);
+            saveData();
+            renderProjects();
+            showToast("Project deleted");
+        }
+
+        // --- ADD PROJECT DIALOG ---
+        function openAddModal() {
+            document.getElementById('new-project-name').value = '';
+            document.getElementById('add-modal').style.display = 'flex';
+            document.getElementById('new-project-name').focus();
+        }
+
+        function closeAddModal() {
+            document.getElementById('add-modal').style.display = 'none';
+        }
+
+        function createProject() {
+            const nameInput = document.getElementById('new-project-name');
+            const name = nameInput.value.trim();
+            
+            if (!name) return showToast("Please enter a project name", "error");
+
+            const newProject = {
+                id: Date.now(),
+                name: name,
+                code: `<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${name}</title>
+    <style>
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
+            padding: 20px; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            min-height: 100vh;
+        }
+        h1 { 
+            color: white; 
+            text-align: center;
+            margin-bottom: 20px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: rgba(255,255,255,0.1);
+            padding: 30px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Hello, ${name}!</h1>
+        <p>This is your new HTML project. Start editing to create something amazing!</p>
+    </div>
+</body>
+</html>`,
+                created: Date.now()
+            };
+
+            projects.push(newProject);
+            saveData();
+            closeAddModal();
+            showToast("Project created successfully");
+            openProject(newProject.id);
+        }
+
+        // --- RUN / PREVIEW ---
+        function runCode() {
+            const code = editorInstance.getValue();
+            const frame = document.getElementById('preview-frame');
+            switchView('preview-view');
+            
+            // Write content to iframe
+            const doc = frame.contentDocument || frame.contentWindow.document;
+            doc.open();
+            doc.write(code);
+            doc.close();
+            
+            showToast("Preview updated");
+        }
+
+        function closePreview() {
+            switchView('editor-view');
+        }
+
+        // --- DOWNLOAD ---
+        function openDownloadModal() {
+            document.getElementById('download-filename').value = 'index.html';
+            document.getElementById('download-modal').style.display = 'flex';
+        }
+
+        function closeDownloadModal() {
+            document.getElementById('download-modal').style.display = 'none';
+        }
+
+        function downloadProject() {
+            const fileNameInput = document.getElementById('download-filename').value.trim();
+            const fileName = fileNameInput.endsWith('.html') ? fileNameInput : fileNameInput + '.html';
+            const code = editorInstance.getValue();
+
+            const blob = new Blob([code], { type: 'text/html' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            closeDownloadModal();
+            showToast("File downloaded");
+        }
+
+        // --- STATUS BAR ---
+        function updateStatusBar() {
+            const cursor = editorInstance.getCursor();
+            const line = cursor.line + 1;
+            const ch = cursor.ch + 1;
+            
+            document.getElementById('status-line').textContent = `Line ${line}, Column ${ch}`;
+            document.getElementById('status-modified').textContent = isModified ? '● Modified' : '';
+        }
+
+        // --- TOAST NOTIFICATIONS ---
+        function showToast(message, type = "success") {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = 'toast';
+            
+            if (type === "error") {
+                toast.style.backgroundColor = 'var(--danger-color)';
+            } else {
+                toast.style.backgroundColor = 'var(--card-bg)';
+            }
+            
+            toast.classList.add('show');
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
